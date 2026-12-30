@@ -100,22 +100,12 @@ func mutationRequired(metadata *metav1.ObjectMeta) bool {
 	return required
 }
 
-func addContainer(target, added []corev1.Container, basePath string) (patch []patchOperation) {
-	first := len(target) == 0
-	var value interface{}
+func addContainer(added []corev1.Container, basePath string) (patch []patchOperation) {
 	for _, add := range added {
-		value = add
-		path := basePath
-		if first {
-			first = false
-			value = []corev1.Container{add}
-		} else {
-			path = path + "/-"
-		}
 		patch = append(patch, patchOperation{
 			Op:    "add",
-			Path:  path,
-			Value: value,
+			Path:  basePath + "/-",
+			Value: add,
 		})
 	}
 	return patch
@@ -211,6 +201,18 @@ func createPatch(pod *corev1.Pod, sidecarConfigTemplate *Config) ([]byte, error)
 		isFirstVol = false
 	}
 
+	// We don't want to overwrite any containers
+	// We always want to append, so no need to change the isFirst for this one,
+	// but we do want to check if initContainers exists first because if it doesn't then we need to add it before we can append to it
+	// If the field is missing entirely, create it as an empty array first.
+	if pod.Spec.InitContainers == nil {
+		patch = append(patch, patchOperation{
+			Op:    "add",
+			Path:  "/spec/initContainers",
+			Value: []corev1.Container{},
+		})
+	}
+
 	// Deep copy to avoid changes in original sidecar config
 	tempSidecarConfig, _ := deepcopy.Anything(sidecarConfigTemplate)
 	sidecarConfig := tempSidecarConfig.(*Config)
@@ -232,7 +234,7 @@ func createPatch(pod *corev1.Pod, sidecarConfigTemplate *Config) ([]byte, error)
 	sidecarConfig.Containers[0].Resources = sidecarResources
 
 	// Add container and volume to the patch
-	patch = append(patch, addContainer(pod.Spec.Containers, sidecarConfig.Containers, "/spec/containers")...)
+	patch = append(patch, addContainer(sidecarConfig.Containers, "/spec/initContainers")...)
 	patch = append(patch, addVolume(pod.Spec.Volumes, sidecarConfig.Volumes, "/spec/volumes")...)
 	patch = append(patch, updateAnnotation(pod.Annotations)...)
 	patch = append(patch, updateWorkingVolumeMounts(pod.Spec.Containers, isFirstVol)...)
