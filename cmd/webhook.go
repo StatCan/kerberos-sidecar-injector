@@ -201,10 +201,8 @@ func createPatch(pod *corev1.Pod, sidecarConfigTemplate *Config) ([]byte, error)
 		isFirstVol = false
 	}
 
-	// We don't want to overwrite any containers
-	// We always want to append, so no need to change the isFirst for this one,
-	// but we do want to check if initContainers exists first because if it doesn't then we need to add it before we can append to it
-	// If the field is missing entirely, create it as an empty array first.
+	// We don't want to overwrite any init containers, just append.
+	// Check if initContainers exists, initialize it as an empty array if missing.
 	if pod.Spec.InitContainers == nil {
 		patch = append(patch, patchOperation{
 			Op:    "add",
