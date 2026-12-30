@@ -13,8 +13,9 @@ data:
           "name": "kerberos-sidecar",
           "image": "artifactory.cloud.statcan.ca/das-aaw-docker/kerberos-sidecar:latest",
           "imagePullPolicy": "IfNotPresent",
+          "restartPolicy": "Always",
           "command": ["/bin/bash"],
-          "args": ["-c", "/rekinit.sh; echo 'Kerberos stopped'; sleep infinity"],
+          "args": ["-c", "/rekinit.sh"],
           "volumeMounts": [
             {
               "name": "kerberos-credential-cache",
